@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Photography</title>
 
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
@@ -11,22 +11,55 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
     <link rel="manifest" href="/assets/favicon/site.webmanifest">
 
+    <!-- Start fetching data and code in parallel instead of discovering them module by module. -->
+    <link rel="preconnect" href="https://data.jaday.io" crossorigin>
+    <link rel="preconnect" href="https://data.jaday.io">
+    <link id="collections-preload" rel="preload" as="fetch" crossorigin href="https://data.jaday.io/photos/collections.json">
+    <link rel="modulepreload" href="/photography/api.esm.js">
+    <link rel="modulepreload" href="/photography/dom.esm.js">
+    <link rel="modulepreload" href="/photography/layout.esm.js">
+    <link rel="modulepreload" href="/photography/photoswipe/photoswipe-lightbox.esm.js">
+    <link rel="modulepreload" href="/photography/photoswipe/photoswipe-dynamic-caption-plugin.esm.js">
+    <link rel="modulepreload" href="/photography/photoswipe/photoswipe-video-plugin.esm.js">
+
     <link rel="stylesheet" href="/photography/photoswipe/photoswipe.css">
     <link rel="stylesheet" href="/photography/photoswipe/photoswipe-dynamic-caption-plugin.css">
-    <link rel="stylesheet" href="/photography/justifiedGallery/justifiedGallery.min.css">
-    <link rel="stylesheet" href="/photography/photography.css" type="text/css" media="all" />
+    <link rel="stylesheet" href="/photography/photography.css">
 
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"
-        integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
-    <script src="/photography/justifiedGallery/jquery.justifiedGallery.js"></script>
     <script type="module" src="/photography/photography.js"></script>
 </head>
 
 <body>
-    <div id="galleries">
-    </div>
-    <div id="footer-element" style="display:none"></div>
-    <div id="load-more-sentinel"></div>
+    <!-- Sticky header: shows the gallery you're in, and opens the gallery/tag menu. -->
+    <header id="nav">
+        <button id="nav-current" type="button" aria-controls="nav-menu" aria-expanded="false" aria-haspopup="true">
+            <!-- "Galleries" shows until the current gallery's heading scrolls under the bar, then
+                 crossfades to that gallery's name. -->
+            <span class="nav-text">
+                <span class="nav-label">
+                    Galleries
+                    <svg class="nav-caret" viewBox="0 0 12 8" width="10" height="7" aria-hidden="true">
+                        <path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </span>
+                <span class="nav-current-gallery">
+                    <span id="nav-title"></span>
+                    <span id="nav-subtitle"></span>
+                    <svg class="nav-caret" viewBox="0 0 12 8" width="10" height="7" aria-hidden="true">
+                        <path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </span>
+            </span>
+        </button>
+    </header>
+    <nav id="nav-menu" aria-label="Galleries" hidden>
+        <ol id="toc-galleries"></ol>
+        <hr id="toc-tags-heading" hidden>
+        <div id="toc-tags"></div>
+    </nav>
+
+    <main id="galleries"></main>
+    <div id="footer-element" hidden></div>
 </body>
 
 </html>

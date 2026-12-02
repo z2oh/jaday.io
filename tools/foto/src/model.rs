@@ -16,4 +16,7 @@ pub struct PhotoDescriptor {
     pub location: String,
     pub datetime: String,
     pub caption: String,
+    /// Lowercase tags, e.g. `["sunset", "ocean"]`; the photography page can filter by tag.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }

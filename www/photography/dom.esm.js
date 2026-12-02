@@ -1,203 +1,201 @@
-// ============================================================================
-//  Gallery Rendering API
-// ============================================================================
-
-export function renderGallery(manifest) {
-    return renderGalleries([manifest]);
-}
-
-export function renderGalleries(manifests) {
-    const galleriesElement = document.getElementById('galleries');
-
-    var galleries = [];
-    for (let i = 0; i < manifests.length; i++) {
-        // Attach the gallery element to DOM synchronously before asynchronously loading the gallery.
-        let galleryElement = document.createElement('div');
-        galleriesElement.appendChild(galleryElement);
-        galleries.push(createGallery(galleryElement, manifests[i]));
-    }
-    
-    return galleries;
-}
+import { justify, targetRowHeight } from './layout.esm.js';
 
 // ============================================================================
-//  Gallery DOM creation.
-// ============================================================================
-
-// Renders the provided collection object to the DOM and returns the HTML gallery collection;
-// Note that this HTMLElement does not include the collection header; it is the actual gallery
-// element holding the images to be justified.
+//  Photo grids.
 //
-// This function accepts a caller-provided `galleryElement` to fill out, which the caller must
-// attach to the DOM. This is done so that the galleries are added to the DOM in the correct
-// order and do not race on the completion of the aysnc manifest fetch in this function.
-function createGallery(galleryElement, manifest) {
-    galleryElement.className = 'gallery';
-
-    const header = document.createElement('h2');
-    header.className = 'collection-header';
-    header.innerHTML = manifest.title;
-
-    const subHeader = document.createElement('h3');
-    subHeader.className = 'collection-subheader';
-    subHeader.innerHTML = manifest.subtitle;
-
-    const galleryCollectionElement = document.createElement('div');
-    galleryCollectionElement.className = 'gallery-collection';
-    galleryCollectionElement.id = 'gallery-collection-' + manifest.path;
-
-    galleryElement.appendChild(header);
-    galleryElement.appendChild(subHeader);
-    galleryElement.appendChild(galleryCollectionElement);
-
-    let galleryEntryElements = [];
-    let lightboxItems = [];
-    for (let i = 0; i < manifest.entries.length; i++) {
-        let manifestEntry = manifest.entries[i];
-        let entry = createGalleryEntry(manifestEntry);
-        galleryCollectionElement.appendChild(entry.galleryEntry);
-        galleryEntryElements.push(entry.galleryEntry);
-        lightboxItems.push(entry.lightboxItem);
-    }
-
-    return {
-        // DOM accessor for the .gallery; this holds the .gallery-collection and header.
-        galleryElement: galleryElement,
-        // DOM accessor for the .gallery-collection; this holds the photos.
-        galleryCollectionElement: galleryCollectionElement,
-
-        galleryEntryElements: galleryEntryElements,
-        lightboxItems: lightboxItems,
-    };
-}
-
-// ============================================================================
-//  Gallery Entry DOM creation.
+//  A PhotoGrid renders entries as absolutely positioned tiles. Layout is computed from manifest
+//  dimensions, so tiles have their final size before images load and the page never shifts.
 // ============================================================================
 
-// Switches on the type of entry and creates and returns a gallery entry (`.galleryEntry`) and its
-// associated lightbox item (`.lightboxItem`).
-function createGalleryEntry(manifestEntry) {
-    if (manifestEntry.type === "image") {
-        return createJustifiedImageEntry(manifestEntry);
-    } else if (manifestEntry.type === "video") {
-        return createJustifiedVideoEntry(manifestEntry);
+const GAP = 4;
+
+export class PhotoGrid {
+    // - entries: ManifestEntry[] to render.
+    // - firstIndex: lightbox index of the first entry; tiles carry `data-index` for click handling.
+    // - showGallery: include the entry's gallery title in the hover label (used by tag views).
+    // - eager: number of leading images to load eagerly (above-the-fold content).
+    constructor(entries, { firstIndex = 0, showGallery = false, eager = 0 } = {}) {
+        this.entries = entries;
+        this.element = document.createElement('div');
+        this.element.className = 'photo-grid';
+        this.tiles = entries.map((entry, i) => createTile(entry, firstIndex + i, {
+            showGallery,
+            eager: i < eager,
+            highPriority: i < Math.min(eager, 3),
+        }));
+        this.element.append(...this.tiles);
+        this.width = 0;
+        this.height = 0;
     }
-}
 
-// Creates and returns an image gallery entry (`.galleryEntry`) and its associated lightbox item (`.lightboxItem`).
-function createJustifiedImageEntry(manifestEntry) {
-    const a = document.createElement('a');
-    a.href = manifestEntry.image;
-    a.dataset.pswpWidth = manifestEntry.width;
-    a.dataset.pswpHeight = manifestEntry.height;
+    // Lays out tiles for the given container width. Returns the grid height.
+    layout(width) {
+        if (width === this.width) return this.height;
+        this.width = width;
 
-    const img = document.createElement('img');
-    img.className = manifestEntry.width > manifestEntry.height ? 'is-landscape' : 'is-portrait';
-    img.src = manifestEntry.small_thumbnail;
-    img.alt = manifestEntry.name;
+        const { boxes, height } = justify(this.entries.map(e => e.aspect), {
+            width,
+            rowHeight: targetRowHeight(width),
+            gap: GAP,
+        });
 
-    const captionWrapper = createCaptionElement(manifestEntry);
-
-    a.appendChild(img);
-    a.appendChild(captionWrapper);
-
-    let lightboxItem = {
-        src: manifestEntry.image,
-        width: manifestEntry.width,
-        height: manifestEntry.height,
-        alt: manifestEntry.name,
-        captionHTML: captionWrapper.innerHTML,
-    };
-
-    return { galleryEntry: a, lightboxItem: lightboxItem, };
-}
-
-// Creates and returns a video gallery entry (`.galleryEntry`) and its associated lightbox item (`.lightboxItem`).
-function createJustifiedVideoEntry(manifestEntry) {
-    // When the underlying justified gallery entry size changes, resize the underlying video element to match.
-    // TODO: will this fire for every video if any video is resized?
-    const videoResizeObserver = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-            let video = entry.target.getElementsByTagName('video')[0];
-            if (entry.contentRect.width) {
-                video.width = entry.contentRect.width;
-            }
-            if (entry.contentRect.height) {
-                video.height = entry.contentRect.height;
-            }
+        for (let i = 0; i < this.tiles.length; i++) {
+            const { x, y, width: w, height: h } = boxes[i];
+            const style = this.tiles[i].style;
+            style.transform = `translate(${x}px, ${y}px)`;
+            style.width = `${w}px`;
+            style.height = `${h}px`;
+            const img = this.tiles[i].querySelector('img');
+            if (img) img.sizes = `${w}px`;
         }
-    });
 
+        this.height = height;
+        this.element.style.height = `${height}px`;
+        return height;
+    }
+}
+
+function createTile(entry, index, { showGallery, eager, highPriority }) {
     const a = document.createElement('a');
-    a.href = manifestEntry.video;
-    a.dataset.pswpWidth = manifestEntry.width;
-    a.dataset.pswpHeight = manifestEntry.height;
-    a.dataset.pswpType = "video";
+    a.className = 'tile';
+    a.href = entry.type === 'video' ? entry.video : entry.image;
+    a.dataset.index = index;
 
-    const img = document.createElement('img');
-    // 1x1 transparent pixel
-    img.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-    img.width = manifestEntry.width;
-    img.height = manifestEntry.height;
-    img.style = "display: none;"
+    if (entry.type === 'video') {
+        const video = document.createElement('video');
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.preload = 'none';
+        video.poster = entry.large_thumbnail;
+        video.dataset.src = entry.video;
+        video.setAttribute('aria-label', entry.name);
+        a.append(video);
+        videoObserver.observe(video);
+    } else {
+        const img = document.createElement('img');
+        img.alt = entry.name;
+        img.width = entry.width;
+        img.height = entry.height;
+        img.decoding = 'async';
+        img.loading = eager ? 'eager' : 'lazy';
+        if (highPriority) img.fetchPriority = 'high';
+        img.sizes = '400px';
+        img.srcset = entry.thumbnailSrcset;
+        img.src = entry.small_thumbnail;
+        if (img.complete) {
+            a.classList.add('loaded');
+        } else {
+            img.addEventListener('load', () => a.classList.add('loaded'), { once: true });
+        }
+        a.append(img);
+    }
 
-    const video = document.createElement('video');
-    video.className = manifestEntry.width > manifestEntry.height ? 'is-landscape' : 'is-portrait';
-    video.src = manifestEntry.video;
-    video.alt = manifestEntry.name;
-    video.autoplay = true;
-    video.loop = true;
-    video.playsInline = true;
+    const label = document.createElement('span');
+    label.className = 'tile-label';
+    label.textContent = entry.name;
+    if (showGallery) {
+        const gallery = document.createElement('span');
+        gallery.className = 'tile-gallery';
+        gallery.textContent = entry.gallery.title;
+        label.append(gallery);
+    }
+    a.append(label);
 
-    const captionWrapper = createCaptionElement(manifestEntry);
+    return a;
+}
 
-    a.appendChild(img);
-    a.appendChild(video);
-    a.appendChild(captionWrapper);
+// Videos only load and play while near the viewport.
+const videoObserver = new IntersectionObserver((records) => {
+    for (const { target: video, isIntersecting } of records) {
+        if (isIntersecting) {
+            if (!video.src) video.src = video.dataset.src;
+            video.play().catch(() => {});
+            video.closest('.tile')?.classList.add('loaded');
+        } else if (video.src) {
+            video.pause();
+        }
+    }
+}, { rootMargin: '400px 0px' });
 
-    videoResizeObserver.observe(a);
+// ============================================================================
+//  Gallery sections.
+// ============================================================================
 
-    let lightboxItem = {
-        videoSrc: manifestEntry.video,
-        width: manifestEntry.width,
-        height: manifestEntry.height,
-        alt: manifestEntry.name,
-        type: 'video',
-        captionHTML: captionWrapper.innerHTML,
-    };
+// Creates a <section> for a gallery: header plus a slot for its grid once the manifest loads.
+export function createGallerySection(gallery) {
+    const section = document.createElement('section');
+    section.className = 'gallery';
+    section.id = gallery.path;
+    section.dataset.path = gallery.path;
 
-    return { galleryEntry: a, lightboxItem: lightboxItem, };
+    const header = document.createElement('header');
+    header.className = 'gallery-header';
+    const title = document.createElement('h2');
+    title.className = 'collection-header';
+    const link = document.createElement('a');
+    link.href = `#${gallery.path}`;
+    link.innerHTML = gallery.title;
+    title.append(link);
+    const subtitle = document.createElement('h3');
+    subtitle.className = 'collection-subheader';
+    subtitle.innerHTML = gallery.subtitle;
+    header.append(title, subtitle);
+
+    section.append(header);
+    return section;
 }
 
 // ============================================================================
-//  Caption DOM creation.
+//  Captions, shown in the lightbox.
 // ============================================================================
 
-// Creates the full caption DOM for a given gallery, including its EXIF block.
+const captionCache = new WeakMap();
+
+// Returns the lightbox caption HTML for an entry, including its EXIF block and tags.
+export function captionHTML(entry) {
+    if (!captionCache.has(entry)) captionCache.set(entry, createCaptionElement(entry).innerHTML);
+    return captionCache.get(entry);
+}
+
 function createCaptionElement(manifestEntry) {
     const captionWrapper = document.createElement('div');
     captionWrapper.className = 'pswp-caption-content';
 
-    const titleBox = document.createElement('div')
-    titleBox.className = 'title-box'
+    const titleBox = document.createElement('div');
+    titleBox.className = 'title-box';
 
     const header = document.createElement('h2');
     header.className = 'image-name';
-    header.innerHTML = manifestEntry.name
+    header.innerHTML = manifestEntry.name;
 
     const location = document.createElement('h3');
     location.className = 'image-location';
-    location.innerHTML = manifestEntry.location
+    location.innerHTML = manifestEntry.location;
 
     const datetime = document.createElement('h3');
     datetime.className = 'image-datetime';
-    datetime.innerHTML = manifestEntry.datetime
+    datetime.innerHTML = manifestEntry.datetime;
+
+    titleBox.append(header, location, datetime);
+
+    if (manifestEntry.tags.length > 0) {
+        const tags = document.createElement('div');
+        tags.className = 'image-tags';
+        for (const tag of manifestEntry.tags) {
+            const a = document.createElement('a');
+            a.className = 'tag-chip';
+            a.href = `#tag/${encodeURIComponent(tag)}`;
+            a.textContent = tag;
+            tags.append(a);
+        }
+        titleBox.append(tags);
+    }
 
     const subHeader = document.createElement('h3');
     subHeader.className = 'image-caption';
 
-    var resolvedCaption = manifestEntry.caption;
+    let resolvedCaption = manifestEntry.caption;
 
     // Replace markdown-italicized text, like _this_, with emphasis elements.
     resolvedCaption = resolvedCaption.replace(/_([^\[\]]*?)_/g, (_match, content) => {
@@ -208,25 +206,12 @@ function createCaptionElement(manifestEntry) {
     resolvedCaption = resolvedCaption.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, text, key) => {
         // Prefer matching an extra if there are any available, otherwise treat this as a normal link.
         const extraUrl = manifestEntry.extras.find(extra => extra.toLowerCase().includes(key.toLowerCase()));
-        if (extraUrl) {
-            return `<a href="${extraUrl}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-        } else {
-            return `<a href="${key}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-        }
+        return `<a href="${extraUrl ?? key}" target="_blank" rel="noopener noreferrer">${text}</a>`;
     });
 
-    subHeader.innerHTML = resolvedCaption
+    subHeader.innerHTML = resolvedCaption;
 
-    titleBox.appendChild(header);
-    titleBox.appendChild(location);
-    titleBox.appendChild(datetime);
-
-    const exifDiv = createExifBlockElement(manifestEntry);
-
-    captionWrapper.appendChild(titleBox);
-    captionWrapper.appendChild(subHeader);
-    captionWrapper.appendChild(exifDiv);
-
+    captionWrapper.append(titleBox, subHeader, createExifBlockElement(manifestEntry));
     return captionWrapper;
 }
 
@@ -234,6 +219,7 @@ function createCaptionElement(manifestEntry) {
 function createExifBlockElement(manifestEntry) {
     const exifDiv = document.createElement('div');
     exifDiv.className = 'exif';
+    if (!manifestEntry.exif) return exifDiv;
 
     const makeSpan = (id, icon, label, value, tooltipText = "") => {
         const span = document.createElement('span');
@@ -261,7 +247,7 @@ function createExifBlockElement(manifestEntry) {
         return span;
     };
 
-    const manualLensApertureTooltip = 'This manual lens lacks electronics, meaning the aperture is not captured in EXIF metadata.'
+    const manualLensApertureTooltip = 'This manual lens lacks electronics, meaning the aperture is not captured in EXIF metadata.';
 
     exifDiv.appendChild(makeSpan('iso', 'equalizer_24dp_2D2A2A_FILL0_wght400_GRAD0_opsz24.svg', 'ISO', manifestEntry.exif.iso));
     exifDiv.appendChild(makeSpan('shutter', 'shutter_speed_24dp_2D2A2A_FILL0_wght400_GRAD0_opsz24.svg', '', `${manifestEntry.exif.shutter_speed}s`));
