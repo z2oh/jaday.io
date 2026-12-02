@@ -180,6 +180,13 @@ pub async fn cli(collection_path: &Option<PathBuf>, config: FotoConfig) -> Resul
 
         let image_caption = Text::new("Image caption").prompt()?;
 
+        let tags: Vec<String> = Text::new("Tags (comma separated)")
+            .prompt()?
+            .split(',')
+            .map(|tag| tag.trim().to_lowercase())
+            .filter(|tag| !tag.is_empty())
+            .collect();
+
         let reader = image::ImageReader::open(collection_path.join(&image))?.with_guessed_format()?;
         let (width, height) = reader.into_dimensions()?;
 
@@ -197,6 +204,7 @@ pub async fn cli(collection_path: &Option<PathBuf>, config: FotoConfig) -> Resul
             datetime: formatted_date,
             location,
             caption: image_caption,
+            tags,
         };
 
         descriptors.push(descriptor);

@@ -2,143 +2,417 @@
 @font-face {
     font-family: "SUSE Regular";
     src: url('/assets/fonts/SUSE-Regular.ttf');
+    font-display: swap;
 }
 
 @font-face {
     font-family: "SUSE Medium";
     src: url('/assets/fonts/SUSE-Medium.ttf');
+    font-display: swap;
 }
 
-@font-face {
-    font-family: "Mr De Haviland Regular";
-    src: url('/assets/fonts/MrDeHaviland-Regular.ttf');
+:root {
+    --bg: #1a1a1a;
+    --surface: #222;
+    --text: #fff;
+    --text-muted: #aaa;
+    --nav-height: 44px;
+    --gap: 4px;
+    color-scheme: dark;
 }
 
 /* Setup base page layout */
 html,
 body {
     margin: 0;
-    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+}
 
-    /* Slight noise texture on background */
-    background-color: #1a1a1a;
-    background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAHklEQVQoU2NkQAOYmRkYGBg+z0AEYBxVSFUDDAwA2y0HAtVOrjQAAAAASUVORK5CYII=");
-    background-repeat: repeat;
-    background-size: cover;
-    background: #1a1a1a;
-    color: #1a1a1a;
+body {
+    font-family: "SUSE Regular", sans-serif;
+}
+
+a {
+    color: inherit;
+}
+
+/* ============================================================================
+   Sticky header and gallery menu
+   ============================================================================ */
+
+/* A slim bar pinned to the top. Its one control names the gallery you're in and opens the menu. */
+#nav {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: var(--nav-height);
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    background: rgb(26 26 26 / 0.94);
+    border-bottom: 1px solid #2a2a2a;
+    z-index: 10;
+}
+
+#nav-current {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.3rem 0.5rem;
+    border: none;
+    background: none;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+/* The label and the gallery name share one grid cell so they can crossfade in place. */
+.nav-text {
+    display: grid;
+    justify-items: start;
+    min-width: 0;
+    text-align: left;
+}
+
+.nav-label,
+.nav-current-gallery {
+    grid-area: 1 / 1;
+    transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.nav-label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    font-family: "SUSE Medium", sans-serif;
+    font-size: 0.95rem;
+    color: #8c8c8c;
+}
+
+.nav-current-gallery {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    min-width: 0;
+    opacity: 0;
+    transform: translateY(4px);
+    pointer-events: none;
+}
+
+#nav.show-title .nav-label {
+    opacity: 0;
+    transform: translateY(-4px);
+}
+
+#nav.show-title .nav-current-gallery {
+    opacity: 1;
+    transform: none;
+}
+
+#nav-current:hover .nav-label,
+#nav-current[aria-expanded="true"] .nav-label {
+    color: #fff;
+}
+
+#nav-title {
+    font-family: "SUSE Medium", sans-serif;
+    font-size: 0.95rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#nav-subtitle {
+    font-size: 0.75rem;
+    color: #8c8c8c;
+    white-space: nowrap;
+}
+
+.nav-caret {
+    flex: none;
+    align-self: center;
+    color: #8c8c8c;
+    transition: transform 150ms ease;
+}
+
+#nav-current:hover .nav-caret,
+#nav-current[aria-expanded="true"] .nav-caret {
+    color: #fff;
+}
+
+#nav-current[aria-expanded="true"] .nav-caret {
+    transform: rotate(180deg);
+}
+
+#nav-menu {
+    position: fixed;
+    top: calc(var(--nav-height) + 4px);
+    left: 8px;
+    width: min(22rem, calc(100vw - 16px));
+    max-height: calc(100vh - var(--nav-height) - 16px);
+    box-sizing: border-box;
+    padding: 0.5rem 0 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #444 transparent;
+    background: var(--bg);
+    border: 1px solid #333;
+    border-radius: 3px;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+    z-index: 11;
+}
+
+#nav-menu[hidden] {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    #nav-subtitle {
+        display: none;
+    }
+}
+
+/* Plain text list: everything is muted, and the current gallery (or hovered one) is simply white. */
+#toc-galleries {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+#toc-galleries a {
+    display: block;
+    padding: 0.4rem 0.75rem;
+    text-decoration: none;
+    color: #8c8c8c;
+    transition: color 120ms ease;
+}
+
+#toc-galleries a:hover,
+#toc-galleries a.active {
+    color: #fff;
+}
+
+.toc-title {
+    display: block;
+    font-size: 0.9rem;
+    line-height: 1.25;
+}
+
+.toc-subtitle {
+    display: block;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: #666;
+    transition: color 120ms ease;
+}
+
+#toc-galleries a:hover .toc-subtitle,
+#toc-galleries a.active .toc-subtitle {
+    color: #aaa;
+}
+
+#toc-tags-heading {
+    border: none;
+    border-top: 1px solid #2e2e2e;
+    margin: 1rem 0.75rem;
+}
+
+#toc-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.9rem;
+    padding: 0 0.75rem;
+}
+
+/* Tags read as plain hashtags, in the menu and in lightbox captions. */
+.tag-chip {
+    font-size: 0.8rem;
+    text-decoration: none;
+    color: #8c8c8c;
+    transition: color 120ms ease;
+}
+
+.tag-chip::before {
+    content: "#";
+    color: #555;
+}
+
+.tag-chip:hover,
+.tag-chip.active {
+    color: #fff;
+}
+
+.tag-count {
+    margin-left: 0.25rem;
+    font-size: 0.7rem;
+    color: #555;
+}
+
+/* ============================================================================
+   Galleries
+   ============================================================================ */
+
+#galleries {
+    padding: var(--nav-height) 8px 0;
+    min-height: 100vh;
+}
+
+.gallery {
+    padding-bottom: 1rem;
+    scroll-margin-top: var(--nav-height);
+}
+
+.gallery-header {
+    padding: 0.75rem 0.5rem 0.5rem;
 }
 
 /* The header, usually a title, of a collection */
 .collection-header {
-    font-size: calc(1.5rem);
+    font-size: 1.5rem;
     font-family: "SUSE Medium", sans-serif;
     color: #fff;
+    margin: 0;
+}
 
-    margin-left: 1rem;
-    margin-top: 8px;
-    margin-bottom: 0px;
-    margin-right: 0px;
+.collection-header a {
+    text-decoration: none;
 }
 
 /* The subheader, usually a date, of a collection */
 .collection-subheader {
-    font-size: calc(0.9rem);
+    font-size: 0.9rem;
     font-family: "SUSE Regular", sans-serif;
+    font-weight: normal;
     color: #eee;
-
-    margin-left: 1rem;
-    margin-top: 0px;
-    margin-bottom: 8px;
-    margin-right: 0px;
+    margin: 0;
 }
 
-/* Shown in lightbox dynamic caption */
+.tag-view-back {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+/* Grids are laid out in JS from manifest dimensions; tiles are positioned absolutely. */
+.photo-grid {
+    position: relative;
+    contain: layout paint;
+}
+
+.tile {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--surface);
+}
+
+.tile img,
+.tile video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 300ms ease, transform 300ms ease;
+}
+
+.tile.loaded img,
+.tile.loaded video {
+    opacity: 1;
+}
+
+.tile-label {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 1.5rem 0.6rem 0.5rem;
+    font-family: "SUSE Medium", sans-serif;
+    font-size: 0.85rem;
+    color: #fff;
+    background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.6));
+    opacity: 0;
+    transition: opacity 120ms ease-in;
+    pointer-events: none;
+}
+
+.tile-gallery {
+    display: block;
+    font-family: "SUSE Regular", sans-serif;
+    font-size: 0.75rem;
+    color: #ccc;
+}
+
+@media (hover: hover) {
+    .tile:hover .tile-label {
+        opacity: 1;
+    }
+
+    .tile:hover img {
+        transform: scale(1.015);
+    }
+}
+
+.tile:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+#footer-element {
+    height: 1rem;
+    background-image: linear-gradient(to bottom, transparent, #000);
+    border-top: 1px #fffa solid;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+    }
+}
+
+/* ============================================================================
+   Lightbox caption
+   ============================================================================ */
+
 .image-name {
-    font-size: calc(1.1rem);
+    font-size: 1.1rem;
     font-family: "SUSE Medium", sans-serif;
     color: #fff;
-
-    margin-left: 1rem;
-    margin-top: 8px;
-    margin-bottom: 0px;
-    margin-right: 0px;
+    margin: 8px 0 0 1rem;
 }
 
-.image-location {
-    font-size: calc(0.8rem);
-    font-family: "SUSE Regular", sans-serif;
-    color: #ccc;
-
-    margin-left: 1rem;
-    margin-top: 0px;
-    margin-bottom: 0px;
-    margin-right: 0px;
-}
-
+.image-location,
 .image-datetime {
-    font-size: calc(0.8rem);
+    font-size: 0.8rem;
     font-family: "SUSE Regular", sans-serif;
+    font-weight: normal;
     color: #ccc;
+    margin: 0 0 0 1rem;
+}
 
-    margin-left: 1rem;
-    margin-top: 0px;
-    margin-bottom: 0px;
-    margin-right: 0px;
+.image-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0.5rem 0 0 1rem;
 }
 
 .image-caption {
-    font-size: calc(0.9rem);
+    font-size: 0.9rem;
     font-family: "SUSE Regular", sans-serif;
+    font-weight: normal;
     color: #fff;
-
     margin-left: clamp(16px, 30px, 5%);
     margin-top: clamp(5px, 16px, 5%);
     margin-bottom: 0px;
     margin-right: clamp(16px, 30px, 5%);
-}
-
-/* .gallery opacity will be dynamically set to 1 on load. */
-.gallery {
-    opacity: 0;
-    transition: opacity 1.5s ease-in-out;
-}
-
-.gallery-collection {
-    transition: height 0.2s ease;
-    will-change: height;
-}
-
-/* This is the path to the <a> element. */
-justified-gallery>.jg-entry-visible {
-    transition:
-        width 0.2s ease,
-        height 0.2s ease,
-        top 0.2s ease,
-        left 0.2s ease;
-    will-change: width, height, top, left;
-}
-
-/* Styling directly on the <img> tag. */
-justified-gallery>.jg-entry-visible>img {
-    transition:
-        width 0.2s ease,
-        height 0.2s ease,
-        margin-top 0.2s ease,
-        margin-left 0.2s ease;
-    will-change: width, height, margin-top, margin-left;
-    border-radius: 4px;
-}
-
-/* Styling directly on the <video> tag. */
-justified-gallery>.jg-entry-visible>video {
-    transition:
-        width 0.2s ease,
-        height 0.2s ease,
-        margin-top 0.2s ease,
-        margin-left 0.2s ease;
-    will-change: width, height, margin-top, margin-left;
-    border-radius: 4px;
 }
 
 .exif-icon {
@@ -159,7 +433,7 @@ justified-gallery>.jg-entry-visible>video {
     display: flex;
     flex-direction: column;
     font-family: "SUSE Medium", sans-serif;
-    font-size: calc(0.8rem);
+    font-size: 0.8rem;
     height: fit-content;
 }
 
@@ -218,25 +492,4 @@ justified-gallery>.jg-entry-visible>video {
 .pswp__dynamic-caption--below>.exif>.exif-row>.exif-icon {
     margin-left: 1rem;
     margin-right: 0;
-}
-
-/* Caption when hovering justified gallery thumbnail */
-.justified-gallery>a>.jg-caption {
-    font-family: "SUSE Medium", sans-serif;
-    font-size: calc(0.9rem);
-    background-color: transparent;
-    transition: opacity 100ms ease-in;
-    opacity: 0;
-    display: initial;
-}
-
-.justified-gallery>a>.jg-caption.jg-caption-visible {
-    transition: opacity 100ms ease-in;
-    opacity: 1;
-}
-
-#footer-element {
-    height: 1rem;
-    background-image: linear-gradient(to bottom, transparent, #000);
-    border-top: 1px #fffa solid;
 }
