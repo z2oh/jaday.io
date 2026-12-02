@@ -1,13 +1,13 @@
 /* Bring in font assets */
 @font-face {
     font-family: "SUSE Regular";
-    src: url('/assets/fonts/SUSE-Regular.ttf');
+    src: url('/assets/fonts/SUSE-Regular.woff2') format('woff2');
     font-display: swap;
 }
 
 @font-face {
     font-family: "SUSE Medium";
-    src: url('/assets/fonts/SUSE-Medium.ttf');
+    src: url('/assets/fonts/SUSE-Medium.woff2') format('woff2');
     font-display: swap;
 }
 
